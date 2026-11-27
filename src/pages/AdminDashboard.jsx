@@ -24,6 +24,8 @@ const categories = [
   { value: "gift_package_her", label: "Gift Packages for Her" },
   { value: "balloon_treat_him", label: "Balloon Treats for Him" },
   { value: "balloon_treat_her", label: "Balloon Treats for Her" },
+  { value: "kays_gloss", label: "K'S Gloss" },
+  { value: "kays_gloss_color_change", label: "K'S Gloss - Colour Change" },
 ];
 
 const orderStatuses = [
@@ -259,14 +261,22 @@ function AdminDashboard() {
   };
 
   // HANDLE PRODUCT FORM INPUTS
-  const handleChange = (event) => {
-    const { name, value, type, checked } = event.target;
+const handleChange = (event) => {
+  const { name, value, type, checked } = event.target;
 
-    setForm((previous) => ({
-      ...previous,
-      [name]: type === "checkbox" ? checked : value,
-    }));
-  };
+  setForm((previous) => ({
+    ...previous,
+    [name]: type === "checkbox" ? checked : value,
+
+    ...(name === "category" && value === "kays_gloss"
+      ? { price: "2500" }
+      : {}),
+
+    ...(name === "category" && value === "kays_gloss_color_change"
+      ? { price: "3000" }
+      : {}),
+  }));
+};
 
   // HANDLE PRODUCT IMAGE SELECTION
   const handleImageChange = (event) => {
