@@ -1,30 +1,38 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ArrowRight,
+  ShoppingCart,
+} from "lucide-react";
 
 import { supabase } from "../lib/supabase";
 import "../App.css";
 import "./KGloss.css";
 
+const CART_KEY = "kennyscent-cart";
+
 const imageBase = `${import.meta.env.BASE_URL}gloss/`;
 
+// K'S GLOSS SLIDESHOW IMAGES
 const modelImages = [
   {
-    src: "gloss-model-nude.jpg",
+    src: "gloss-display.jpg",
     alt: "K'S GLOSS nude shade model",
   },
   {
-    src: "gloss-model-shimmer.jpg",
-    alt: "K'S GLOSS shimmer shade model",
+    src: "gloss-shades-flatlay.jpg",
+    alt: "K'S GLOSS shimmer shade collection",
   },
   {
-    src: "gloss-model-brown.jpg",
-    alt: "K'S GLOSS brown shade model",
+    src: "ks-gloss-collection-bowl.jpeg",
+    alt: "K'S GLOSS collection displayed in a bowl",
   },
   {
-    src: "gloss-model-pink.jpg",
-    alt: "K'S GLOSS pink shade model",
+    src: "ks-gloss-display-stand.jpeg",
+    alt: "K'S GLOSS collection on display stand",
   },
 ];
 
@@ -33,8 +41,12 @@ export default function Gloss() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [addedGlossName, setAddedGlossName] = useState("");
 
+  // =================================
   // AUTOMATIC MODEL SLIDESHOW
+  // =================================
+
   useEffect(() => {
     const interval = setInterval(() => {
       setActiveSlide((previous) =>
@@ -45,7 +57,10 @@ export default function Gloss() {
     return () => clearInterval(interval);
   }, []);
 
+  // =================================
   // LOAD GLOSS PRODUCTS FROM SUPABASE
+  // =================================
+
   useEffect(() => {
     const loadGlossProducts = async () => {
       setLoading(true);
@@ -62,7 +77,10 @@ export default function Gloss() {
         .order("created_at", { ascending: false });
 
       if (error) {
-        setError("Could not load gloss products. Please try again.");
+        setError(
+          "Could not load gloss products. Please try again."
+        );
+
         console.error("Gloss products error:", error);
       } else {
         setProducts(data || []);
@@ -74,12 +92,26 @@ export default function Gloss() {
     loadGlossProducts();
   }, []);
 
+  // =================================
   // FORMAT PRICE
+  // =================================
+
   const formatPrice = (price) => {
-    return `₦${Number(price || 0).toLocaleString("en-NG")}`;
+    if (
+      price === null ||
+      price === undefined ||
+      price === ""
+    ) {
+      return "Price coming soon";
+    }
+
+    return `₦${Number(price).toLocaleString("en-NG")}`;
   };
 
-  // PRODUCT IMAGE
+  // =================================
+  // PRODUCT IMAGE PATH
+  // =================================
+
   const getProductImage = (imageUrl) => {
     if (!imageUrl) return "";
 
@@ -90,26 +122,105 @@ export default function Gloss() {
     return `${import.meta.env.BASE_URL}${imageUrl.replace(/^\/+/, "")}`;
   };
 
+  // =================================
+  // ADD GLOSS TO SHOPPING CART
+  // =================================
+
+  const handleAddToCart = (product) => {
+    if (
+      !product.in_stock ||
+      product.price === null ||
+      product.price === undefined ||
+      product.price === ""
+    ) {
+      return;
+    }
+
+    let cart = [];
+
+    try {
+      cart = JSON.parse(
+        localStorage.getItem(CART_KEY) || "[]"
+      );
+
+      if (!Array.isArray(cart)) {
+        cart = [];
+      }
+    } catch {
+      cart = [];
+    }
+
+    const cartId = `gloss-${product.id}`;
+
+    const existingItem = cart.find(
+      (item) => item.id === cartId
+    );
+
+    if (existingItem) {
+      cart = cart.map((item) =>
+        item.id === cartId
+          ? {
+              ...item,
+              quantity: Number(item.quantity || 1) + 1,
+            }
+          : item
+      );
+    } else {
+      cart.push({
+        id: cartId,
+        productId: product.id,
+        name: product.name,
+        price: Number(product.price),
+        image: product.image_url,
+        quantity: 1,
+        category: "K'S Gloss",
+      });
+    }
+
+    localStorage.setItem(
+      CART_KEY,
+      JSON.stringify(cart)
+    );
+
+    window.dispatchEvent(new Event("cartUpdated"));
+
+    setAddedGlossName(product.name);
+  };
+
+  // =================================
   // SLIDESHOW CONTROLS
+  // =================================
+
   const nextSlide = () => {
-    setActiveSlide((previous) =>
-      (previous + 1) % modelImages.length
+    setActiveSlide(
+      (previous) =>
+        (previous + 1) % modelImages.length
     );
   };
 
   const previousSlide = () => {
-    setActiveSlide((previous) =>
-      (previous - 1 + modelImages.length) % modelImages.length
+    setActiveSlide(
+      (previous) =>
+        (previous - 1 + modelImages.length) %
+        modelImages.length
     );
   };
+
+  // =================================
+  // PAGE CONTENT
+  // =================================
 
   return (
     <main className="gloss-page">
 
-      {/* HERO SECTION */}
+      {/* =================================
+          HERO SECTION
+      ================================= */}
+
       <section className="gloss-hero">
 
         <div className="gloss-hero-content">
+
           <p className="gloss-tagline">
             K'S BEAUTY COLLECTION
           </p>
@@ -128,12 +239,17 @@ export default function Gloss() {
             in every application.
           </p>
 
-          <Link to="/contact" className="gloss-button">
+          <a
+            href="#gloss-products"
+            className="gloss-button"
+          >
             Shop K'S GLOSS
-          </Link>
+          </a>
+
         </div>
 
         {/* AUTOMATIC MODEL SLIDESHOW */}
+
         <div className="gloss-slideshow">
 
           <img
@@ -162,6 +278,7 @@ export default function Gloss() {
           </button>
 
           <div className="gloss-slide-dots">
+
             {modelImages.map((image, index) => (
               <button
                 type="button"
@@ -173,13 +290,17 @@ export default function Gloss() {
                 aria-label={`Show picture ${index + 1}`}
               />
             ))}
+
           </div>
 
         </div>
 
       </section>
 
-      {/* INTRODUCTION */}
+      {/* =================================
+          INTRODUCTION
+      ================================= */}
+
       <section className="gloss-intro">
 
         <p className="gloss-tagline">
@@ -196,90 +317,144 @@ export default function Gloss() {
 
       </section>
 
-      {/* PRODUCT COLLECTION */}
-      <section className="gloss-products-section">
+      {/* =================================
+          PRODUCT COLLECTION
+      ================================= */}
+
+      <section
+        className="gloss-products-section"
+        id="gloss-products"
+      >
 
         <div className="gloss-products-heading">
-          <p className="gloss-tagline">THE COLLECTION</p>
+
+          <p className="gloss-tagline">
+            THE COLLECTION
+          </p>
+
           <h2>Find Your Perfect Gloss</h2>
+
           <p>
             Beautiful shades. Beautiful shine.
             Made for every version of you.
           </p>
+
         </div>
 
+        {/* LOADING */}
+
         {loading ? (
+
           <p className="gloss-message">
             Loading K'S GLOSS collection...
           </p>
+
         ) : error ? (
+
           <p className="gloss-message gloss-error">
             {error}
           </p>
+
         ) : products.length === 0 ? (
+
           <p className="gloss-message">
             Our gloss collection is being prepared.
             Check back soon!
           </p>
+
         ) : (
 
-          <div className="gloss-gallery">
+          /* PRODUCT CARDS */
+
+          <div className="gloss-product-grid">
 
             {products.map((product) => (
 
               <article
-                className="gloss-card"
+                className="gloss-product-card"
                 key={product.id}
               >
 
-                {product.image_url ? (
-                  <img
-                    src={getProductImage(product.image_url)}
-                    alt={product.name}
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="gloss-no-image">
-                    K'S GLOSS
-                  </div>
-                )}
+                {/* PRODUCT IMAGE */}
 
-                <div className="gloss-card-info">
+                <div className="gloss-product-image">
 
-                  <span className="gloss-product-type">
-                    {product.category === "kays_gloss_color_change"
+                  {product.image_url ? (
+
+                    <img
+                      src={getProductImage(product.image_url)}
+                      alt={product.name}
+                      loading="lazy"
+                    />
+
+                  ) : (
+
+                    <div className="gloss-no-image">
+                      K'S GLOSS
+                    </div>
+
+                  )}
+
+                  {!product.in_stock && (
+                    <span className="gloss-out-of-stock">
+                      Out of Stock
+                    </span>
+                  )}
+
+                </div>
+
+                {/* PRODUCT DETAILS */}
+
+                <div className="gloss-product-details">
+
+                  <span className="gloss-product-brand">
+
+                    {product.category ===
+                    "kays_gloss_color_change"
                       ? "COLOUR CHANGE GLOSS"
                       : "K'S GLOSS"}
+
                   </span>
 
                   <h3>{product.name}</h3>
 
+                  {/* PRICE */}
+
+                  <p className="gloss-product-price">
+                    {formatPrice(product.price)}
+                  </p>
+
+                  {/* DESCRIPTION */}
+
                   {product.description && (
-                    <p>{product.description}</p>
+                    <p className="gloss-product-description">
+                      {product.description}
+                    </p>
                   )}
 
-                  <strong className="gloss-product-price">
-                    {formatPrice(product.price)}
-                  </strong>
+                  {/* ADD TO CART */}
 
-                  <span
-                    className={
-                      product.in_stock
-                        ? "gloss-stock available"
-                        : "gloss-stock unavailable"
+                  <button
+                    className="gloss-order-button"
+                    disabled={
+                      !product.in_stock ||
+                      product.price === null ||
+                      product.price === undefined ||
+                      product.price === ""
                     }
+                    onClick={() => handleAddToCart(product)}
                   >
-                    {product.in_stock
-                      ? "In Stock"
-                      : "Currently Unavailable"}
-                  </span>
 
-                  <Link
-                    to="/contact"
-                    className="gloss-product-button"
-                  >
-                    Order Now
-                  </Link>
+                    <ShoppingCart size={17} />
+
+                    {!product.in_stock
+                      ? "Unavailable"
+                      : product.price == null ||
+                        product.price === ""
+                      ? "Price Coming Soon"
+                      : "Add to Cart"}
+
+                  </button>
 
                 </div>
 
@@ -291,17 +466,44 @@ export default function Gloss() {
 
         )}
 
+        {/* CART SUCCESS MESSAGE */}
+
+        {addedGlossName && (
+
+          <div
+            className="gloss-cart-message"
+            role="status"
+          >
+
+            <p>
+              <strong>{addedGlossName}</strong> has
+              been added to your cart!
+            </p>
+
+            <Link to="/cart">
+              View Cart <ArrowRight size={16} />
+            </Link>
+
+          </div>
+
+        )}
+
       </section>
 
-      {/* COLLECTION DISPLAY */}
+      {/* =================================
+          COLLECTION DISPLAY
+      ================================= */}
+
       <section className="gloss-collection">
 
         <div className="gloss-collection-image">
+
           <img
             src={`${imageBase}gloss-shades-flatlay.jpg`}
             alt="K'S GLOSS shade collection"
             loading="lazy"
           />
+
         </div>
 
         <div className="gloss-collection-content">
@@ -318,7 +520,10 @@ export default function Gloss() {
             for every version of you.
           </p>
 
-          <Link to="/contact" className="gloss-button">
+          <Link
+            to="/contact"
+            className="gloss-button"
+          >
             Explore the Collection
           </Link>
 
@@ -326,7 +531,10 @@ export default function Gloss() {
 
       </section>
 
-      {/* BOTTOM SECTION */}
+      {/* =================================
+          BOTTOM SECTION
+      ================================= */}
+
       <section className="gloss-bottom">
 
         <h2>It's Your Time to Glow!</h2>
@@ -336,7 +544,10 @@ export default function Gloss() {
           That's the K'S GLOSS feeling.
         </p>
 
-        <Link to="/contact" className="gloss-button">
+        <Link
+          to="/contact"
+          className="gloss-button"
+        >
           Shop Now
         </Link>
 
